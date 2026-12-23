@@ -117,6 +117,15 @@ label.pill{position:relative;margin:0;z-index:3}
 .pick span{display:block;text-align:center;padding:9px 0;border:1px solid #37346b;border-radius:12px}
 .pick input:checked+span{background:#a78bfa;color:#171033;font-weight:700}
 .pick input:focus-visible+span{outline:2px solid #fff}
+.wx{justify-content:space-between;background:linear-gradient(135deg,#2b2466,#17163a)}
+.wx b{font-size:17px}.wx>span{text-align:right;font-size:12px;color:#c4bdf5}.wx .temp{font-size:22px;color:#fff;display:block}
+.mv .center .open{background:none;border:0;width:100%;padding:8px 0;font-size:13px}
+.cal{border:1px solid #302d62;border-radius:18px;background:#17163a;padding:8px;margin-bottom:10px}
+.cal .mv{border:0;background:none}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.grid button{padding:6px 0 9px;background:none;border-color:transparent;border-radius:10px;position:relative}
+.grid button.on{background:#8b6cf0}.grid button.now{border-color:#b9a4ff}
+.grid i{position:absolute;bottom:3px;left:calc(50% - 2px);width:4px;height:4px;border-radius:50%;background:#8fe3d6}
 </style>
 </head>
 <body>
@@ -168,12 +177,42 @@ function weekTable(mon){
     const ends=[], lane=c.map(i=>{let n=ends.findIndex(x=>x<=i.s);if(n<0)n=ends.length;ends[n]=i.e;return n}), k=ends.length||1;
     return `<div class="col" style="height:${height}px">${c.map((i,n)=>`<button style="top:${(h(i.s)-from)*40}px;height:${Math.max(20,(h(i.e)-h(i.s))*40)}px;left:${lane[n]/k*100}%;width:${100/k}%;background:${SUBS[i.subject]}55;border-color:${SUBS[i.subject]}" data-a="edit" data-v="${i.id}">${esc(i.name)}</button>`).join('')}</div>`}).join('')}</div>`;
 }
+let cal=false, calM=day, wx=null, wxAt=0;
+function weatherCard(){
+  let t='날씨 불러오는 중…';
+  if(wx&&wx.fail)t='날씨를 못 불러왔어 · 눌러서 다시';
+  else if(wx){
+    const c=wx.code,[i,n]=c===0?['☀️','맑음']:c<=2?['🌤️','구름 조금']:c===3?['☁️','흐림']:c<=48?['🌫️','안개']:c<=67?['🌧️','비']:c<=77?['❄️','눈']:c<=82?['🌦️','소나기']:c<=86?['🌨️','눈']:['⛈️','천둥번개'];
+    t=`<b class="temp">${i} ${wx.now}°</b><small>${n} · 최고 ${wx.max}° / 최저 ${wx.min}°</small><small>${wx.place} · Open-Meteo</small>`;
+  }
+  return `<button class="card wx" data-a="weather"><div><small>오늘</small><b>${nice(today())}</b></div><span>${t}</span></button>`;
+}
+function calendar(){
+  const m=date(calM), y=m.getFullYear(), mo=m.getMonth();
+  const blank=(new Date(y,mo,1).getDay()+6)%7, last=new Date(y,mo+1,0).getDate();
+  return `<div class="cal">${mover(`<b>${y}년 ${mo+1}월</b>`,'calmove')}<div class="grid">${W.map(w=>`<small>${w}</small>`).join('')}${'<span></span>'.repeat(blank)}${Array.from({length:last},(_,n)=>{const d=iso(new Date(y,mo,n+1,12));return `<button class="${d===day?'on':''} ${d===today()?'now':''}" data-a="calpick" data-v="${d}">${n+1}${plan(d).length?'<i></i>':''}</button>`}).join('')}</div></div>`;
+}
+function loadWeather(){
+  wxAt=Date.now();
+  const get=async(lat,lon,place)=>{
+    try{
+      const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
+      if(!r.ok)throw 0;
+      const j=await r.json(), R=Math.round;
+      wx={now:R(j.current.temperature_2m),code:j.current.weather_code,max:R(j.daily.temperature_2m_max[0]),min:R(j.daily.temperature_2m_min[0]),place};
+    }catch{wx={fail:true}}
+    if(tab===0)render();
+  };
+  const seoul=()=>get(37.57,126.98,'서울 기준');
+  navigator.geolocation?navigator.geolocation.getCurrentPosition(g=>get(g.coords.latitude.toFixed(2),g.coords.longitude.toFixed(2),'내 위치'),seoul,{timeout:8000,maximumAge:600000}):seoul();
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(Date.now()-wxAt>18e5)loadWeather();render()}});
 const views=[
 ()=>{
   const mon=add(day,-wd(day));
   const list=plan(day).filter(i=>i.days);
-  return head('시간표','내 시간표를 관리해요!','<img class="hart" src="art0.png" alt="">')+chips(['시간표','표'],mode,'mode')
-  +mover(`${nice(mon)} ~ ${nice(add(mon,6))}`,'week')
+  return head('시간표','내 시간표를 관리해요!','<img class="hart" src="art0.png" alt="">')+weatherCard()+chips(['시간표','표'],mode,'mode')
+  +mover(`<button class="open" data-a="cal" aria-expanded="${cal}">📅 ${nice(mon)} ~ ${nice(add(mon,6))} ${cal?'▴':'▾'}</button>`,'week')+(cal?calendar():'')
   +(mode==='표'?weekTable(mon):`<div class="row days">${W.map((w,n)=>{const d=add(mon,n);return `<button class="${d===day?'on':''}" data-a="day" data-v="${d}">${w}<br>${date(d).getDate()}</button>`}).join('')}</div>`
   +timeline(list))
   +`<button class="main fab" data-a="event" aria-label="일정 추가">+</button>`;
@@ -257,6 +296,10 @@ document.addEventListener('click',e=>{
   else if(a==='filter')filter=v;
   else if(a==='range')range=v;
   else if(a==='mode')mode=v;
+  else if(a==='cal'){cal=!cal;calM=day}
+  else if(a==='calmove'){const d=date(calM);calM=iso(new Date(d.getFullYear(),d.getMonth()+ +v,1,12))}
+  else if(a==='calpick'){day=v;cal=false}
+  else if(a==='weather'){wx=null;loadWeather()}
   else if(a==='day')day=v;
   else if(a==='today')day=today();
   else if(a==='week')day=add(day,v*7);
@@ -273,6 +316,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{if(e.target.id==='pickday'&&e.target.value){day=e.target.value;render()}});
 render();
+loadWeather();
 </script>
 </body>
 </html>
