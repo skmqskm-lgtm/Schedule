@@ -44,6 +44,37 @@ label>input,label>select{display:block;width:100%}
 .bars{display:flex;gap:8px;align-items:flex-end;height:150px;text-align:center}
 .bars div{flex:1;font-size:11px}
 .bars i{display:block;background:linear-gradient(#b197fc,#6d4fe0);border-radius:6px;margin:3px 0}
+
+body{font-size:14px;background:#0f0f27}
+main{padding-left:14px;padding-right:14px}
+h1{font-size:26px}
+header{min-height:92px;align-items:flex-start;margin-bottom:8px}
+header p{font-size:14px;color:#c4bdf5;margin-top:4px}
+header .art{width:96px;height:88px;display:grid;place-items:center;font-size:44px;background:radial-gradient(circle,#7c5cf066,transparent 70%);position:relative}
+.art img{width:76px;border-radius:18px;transform:rotate(6deg);box-shadow:0 0 28px #8b6cf0aa}
+.art::before{content:"✦";position:absolute;left:0;top:8px;font-size:14px;color:#b9a4ff}
+.seg,.mv{background:#1b1a40;border:1px solid #302d62;border-radius:18px;padding:4px;gap:2px}
+.seg button{border-color:transparent;background:none;padding:7px 0;font-size:13px}
+.seg button.on{background:#a78bfa;color:#171033}
+.mv button{background:none;border:0;font-size:22px;padding:0 14px}
+.days{gap:5px}.days button{font-size:13px;border-radius:12px}
+.tl{position:relative;margin:4px 0 8px}
+.tl .h{height:40px;font-size:12px;color:#a9a3d6}
+.tl .h::after{content:"";display:block;margin:-10px 0 0 46px;border-top:1px solid #25234d}
+.ev{position:absolute;display:flex;flex-wrap:wrap;align-content:center;justify-content:space-between;gap:0 6px;padding:2px 10px;border-radius:12px;border:1px solid;overflow:hidden;text-align:left;font-size:13px}
+.ev small{font-size:11px;color:#e4defd}
+.card{padding:11px 12px;margin-bottom:6px}
+.card button{padding:5px 8px;font-size:12px}
+.blank{justify-content:center;color:#c4bdf5;min-height:96px;text-align:center}
+nav{padding-top:6px}nav button{font-size:11px;padding:6px}
+nav svg{display:block;margin:0 auto 3px;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.stat{padding:10px 4px;align-items:center}.stat b{font-size:19px}
+.ring{width:44px;height:44px;border-radius:50%;-webkit-mask:radial-gradient(circle,transparent 14px,#000 15px);mask:radial-gradient(circle,transparent 14px,#000 15px)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.two>.card{flex-direction:column;align-items:center;gap:6px;font-size:12px}
+.two .bars{width:100%;gap:4px;height:130px}.two .bars i{max-height:90px}
+.fab{position:fixed;right:max(16px,calc(50% - 224px));bottom:calc(78px + env(safe-area-inset-bottom));border-radius:30px;padding:12px 18px;box-shadow:0 6px 20px #000a}
+.two .bars div{font-size:10px;white-space:nowrap;min-width:0}
 </style>
 </head>
 <body>
@@ -72,21 +103,28 @@ function plan(d){
     .sort((a,b)=>(a.s||'99').localeCompare(b.s||'99'));
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch{alert('저장하지 못했어. 브라우저 저장공간을 확인해 줘.')}render()}
-const head=(t,p,icon)=>`<header><div><h1>${t}</h1><p>${p}</p></div><span>${icon}</span></header>`;
-const chips=(list,cur,act)=>`<div class="row">${list.map(c=>`<button class="${c===cur?'on':''}" data-a="${act}" data-v="${c}">${c}</button>`).join('')}</div>`;
-const mover=(label,act)=>`<div class="row"><button class="s" data-a="${act}" data-v="-1" aria-label="이전">‹</button><div class="center">${label}</div><button class="s" data-a="${act}" data-v="1" aria-label="다음">›</button></div>`;
+const head=(t,p,icon)=>`<header><div><h1>${t}</h1><p>${p}</p></div><div class="art">${icon}</div></header>`;
+const chips=(list,cur,act)=>`<div class="row seg">${list.map(c=>`<button class="${c===cur?'on':''}" data-a="${act}" data-v="${c}">${c}</button>`).join('')}</div>`;
+const mover=(label,act)=>`<div class="row mv"><button class="s" data-a="${act}" data-v="-1" aria-label="이전">‹</button><div class="center">${label}</div><button class="s" data-a="${act}" data-v="1" aria-label="다음">›</button></div>`;
 const info=i=>`<div><b>${esc(i.name)}</b><small>${i.subject} · ${i.cat}${i.s?` · ${i.s}${i.e?'~'+i.e:''}`:''}</small></div>`;
-const empty=t=>`<p class="center"><small>${t}</small></p>`;
+const empty=t=>`<div class="card blank">${t}</div>`;
+function timeline(list){
+  const t=s=>+s.slice(0,2)+ +s.slice(3)/60;
+  const from=Math.min(8,...list.map(i=>Math.floor(t(i.s)))), to=Math.max(18,...list.map(i=>Math.ceil(t(i.e))));
+  const ends=[], lane=list.map(i=>{let n=ends.findIndex(x=>x<=i.s);if(n<0)n=ends.length;ends[n]=i.e;return n});
+  const n=ends.length||1;
+  return `<div class="tl">${Array.from({length:to-from+1},(_,h)=>`<div class="h">${String(from+h).padStart(2,'0')}:00</div>`).join('')}${list.map((i,k)=>`<button class="ev" style="top:${(t(i.s)-from)*40+10}px;height:${Math.max(30,(t(i.e)-t(i.s))*40)}px;left:calc(50px + (100% - 50px) * ${lane[k]/n});width:calc((100% - 50px) / ${n} - 3px);background:${SUBS[i.subject]}44;border-color:${SUBS[i.subject]}" data-a="edit" data-v="${i.id}"><b>📖 ${esc(i.name)}</b><small>${i.s} ~ ${i.e}</small></button>`).join('')}</div>`;
+}
 
 const views=[
 ()=>{
   const mon=add(day,-wd(day));
   const list=plan(day).filter(i=>i.days&&(filter==='전체'||i.cat===filter));
-  return head('시간표','내 시간표를 관리해요!','🗓️')+chips(['전체','학교','학원','기타'],filter,'filter')
+  return head('시간표','내 시간표를 관리해요!','<img src="icon-192.png" alt="">')+chips(['전체','학교','학원','기타'],filter,'filter')
   +mover(`${nice(mon)} ~ ${nice(add(mon,6))}`,'week')
   +`<div class="row days">${W.map((w,n)=>{const d=add(mon,n);return `<button class="${d===day?'on':''}" data-a="day" data-v="${d}">${w}<br>${date(d).getDate()}</button>`}).join('')}</div>`
-  +(list.map(i=>`<button class="card" style="border-left:6px solid ${SUBS[i.subject]}" data-a="edit" data-v="${i.id}">${info(i)}✏️</button>`).join('')||empty('이 날은 일정이 없어. 아래 버튼으로 추가해 봐.'))
-  +`<div class="row"><button class="main" data-a="event">+ 일정 추가</button></div>`;
+  +timeline(list)
+  +`<button class="main fab" data-a="event">+ 일정 추가</button>`;
 },
 ()=>{
   const list=plan(day), n=list.filter(i=>D.done[day+'|'+i.id]).length;
@@ -115,14 +153,14 @@ const views=[
   let p=0;const slices=Object.entries(by).map(([s,m])=>`${SUBS[s]} ${p}% ${p+=m/(sum||1)*100}%`).join();
   const top=Math.max(1,...week);
   return head('통계','지금까지의 기록을 확인해요!','📊')+chips(['주간','월간','전체'],range,'range')+(range==='전체'?empty(label):mover(label,'period'))
-  +`<div class="row">${[['총 할 일',keys.size+'개'],['완료한 일',recs.length+'개'],['달성률',(keys.size?Math.round(recs.length/keys.size*100):0)+'%']].map(([t,v])=>`<div class="card stat"><small>${t}</small><b>${v}</b></div>`).join('')}</div>`
-  +`<b>과목별 시간 (총 ${hm(sum)})</b><div class="card">${sum?`<span class="donut" style="background:conic-gradient(${slices})"></span><div>${Object.entries(by).map(([s,m])=>`<p style="margin:3px 0"><span style="color:${SUBS[s]}">●</span> ${s} ${hm(m)}</p>`).join('')}</div>`:empty('기록이 생기면 그래프가 나와.')}</div>`
-  +`<b>요일별 활동 시간</b><div class="card"><div class="bars">${week.map((m,n)=>`<div>${m?Math.round(m/6)/10+'h':''}<i style="height:${m/top*100}px"></i>${W[n]}</div>`).join('')}</div></div>`;
+  +`<div class="row">${[['총 할 일',keys.size+'개'],['완료한 일',recs.length+'개'],['달성률',(keys.size?Math.round(recs.length/keys.size*100):0)+'%']].map(([t,v])=>`<div class="card stat">${t==='달성률'?`<span class="ring" style="background:conic-gradient(#a78bfa ${v},#302d62 0)"></span>`:''}<small>${t}</small><b>${v}</b></div>`).join('')}</div>`
+  +`<div class="two"><div class="card"><b>과목별 시간</b><small>총 ${hm(sum)}</small>${sum?`<span class="donut" style="background:conic-gradient(${slices})"></span><div>${Object.entries(by).map(([s,m])=>`<p style="margin:3px 0"><span style="color:${SUBS[s]}">●</span> ${s} ${hm(m)}</p>`).join('')}</div>`:'<small>아직 기록 없음</small>'}</div>`
+  +`<div class="card"><b>요일별 활동</b><div class="bars">${week.map((m,n)=>`<div>${m?Math.round(m/6)/10+'h':''}<i style="height:${m/top*100}px"></i>${W[n]}</div>`).join('')}</div></div></div>`;
 }];
 
 function render(){
   $('app').innerHTML=views[tab]();
-  $('nav').innerHTML=[['🗓️','시간표'],['📋','계획표'],['✅','한 일'],['📊','통계']].map(([i,t],n)=>`<button class="${n===tab?'on':''}" data-a="tab" data-v="${n}"><b>${i}</b>${t}</button>`).join('');
+  $('nav').innerHTML=[['<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/>','시간표'],['<rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8 12 3 3 5-6"/>','계획표'],['<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>','한 일'],['<path d="M5 20v-6M12 20V4M19 20V9"/>','통계']].map(([i,t],n)=>`<button class="${n===tab?'on':''}" data-a="tab" data-v="${n}"><svg viewBox="0 0 24 24">${i}</svg>${t}</button>`).join('');
 }
 function record(i){D.done[day+'|'+i.id]={date:day,name:i.name,subject:i.subject,cat:i.cat,plan:mins(i),min:mins(i)}}
 
