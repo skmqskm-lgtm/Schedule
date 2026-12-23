@@ -75,6 +75,37 @@ nav svg{display:block;margin:0 auto 3px;width:22px;height:22px;fill:none;stroke:
 .two .bars{width:100%;gap:4px;height:130px}.two .bars i{max-height:90px}
 .fab{position:fixed;right:max(16px,calc(50% - 224px));bottom:calc(78px + env(safe-area-inset-bottom));border-radius:30px;padding:12px 18px;box-shadow:0 6px 20px #000a}
 .two .bars div{font-size:10px;white-space:nowrap;min-width:0}
+header{position:relative;min-height:96px}
+header .hart{position:absolute;right:-12px;top:-14px;width:185px;pointer-events:none;z-index:0}
+.pill{position:relative;z-index:1;border-radius:20px;font-size:12px;padding:7px 12px;background:#1b1a40}
+.goal{position:relative;overflow:hidden;display:block;padding:14px}
+.goal img{position:absolute;right:0;top:0;width:170px;pointer-events:none}
+.goal progress{appearance:none;-webkit-appearance:none;height:7px;border:0;flex:1}
+progress::-webkit-progress-bar{background:#38356a;border-radius:9px}
+progress::-webkit-progress-value{background:#a78bfa;border-radius:9px}
+.goal span{display:flex;gap:12px;align-items:center;margin-top:6px}
+.sec{display:flex;justify-content:space-between;align-items:center;margin:14px 2px 8px;font-size:17px}
+.list{border:1px solid #302d62;border-radius:18px;background:#17163a;padding:2px 12px;margin-bottom:10px}
+.li{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid #27254f;flex-wrap:wrap;padding:6px 0}
+.li:last-child{border:0}
+.li .nm{flex:1;min-width:0;overflow-wrap:anywhere}
+.li small{font-size:11px;margin:0}
+.badge{font-size:11px;background:#332d70;color:#cfc6ff;border-radius:12px;padding:3px 9px}
+.li button{font-size:11px;padding:3px 8px;border-radius:10px}
+.li input{appearance:none;-webkit-appearance:none;width:22px;height:22px;margin:0;padding:0;border:2px solid #55518a;border-radius:6px;display:grid;place-items:center}
+.li input:checked{background:#8b6cf0;border-color:#8b6cf0}
+.li input:checked::after{content:"✓";color:#fff;font-weight:800}
+.adj{width:100%;display:flex;gap:6px;align-items:center;padding-left:32px}.adj small{flex:1}
+.stat{flex-direction:row;justify-content:center;gap:6px;text-align:left}.stat small{display:block}.stat b{font-size:17px}
+.ring{width:34px;height:34px;-webkit-mask:radial-gradient(circle,transparent 11px,#000 12px);mask:radial-gradient(circle,transparent 11px,#000 12px)}
+.tick{width:28px;height:28px;border-radius:50%;background:#6fe0d0;color:#10102a;display:grid;place-items:center;font-weight:800;flex:none}
+header{min-height:72px}
+header .hart{top:-4px}
+header .hart.plan{top:8px;right:-6px;width:170px;z-index:2}
+.pill input{position:absolute;inset:0;opacity:0;width:100%;margin:0}
+.pill input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+label.pill{position:relative;margin:0;z-index:3}
+.fab{width:54px;height:54px;padding:0;font-size:28px}
 </style>
 </head>
 <body>
@@ -103,7 +134,7 @@ function plan(d){
     .sort((a,b)=>(a.s||'99').localeCompare(b.s||'99'));
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch{alert('저장하지 못했어. 브라우저 저장공간을 확인해 줘.')}render()}
-const head=(t,p,icon)=>`<header><div><h1>${t}</h1><p>${p}</p></div><div class="art">${icon}</div></header>`;
+const head=(t,p,icon)=>`<header><div><h1>${t}</h1><p>${p}</p></div>${icon}</header>`;
 const chips=(list,cur,act)=>`<div class="row seg">${list.map(c=>`<button class="${c===cur?'on':''}" data-a="${act}" data-v="${c}">${c}</button>`).join('')}</div>`;
 const mover=(label,act)=>`<div class="row mv"><button class="s" data-a="${act}" data-v="-1" aria-label="이전">‹</button><div class="center">${label}</div><button class="s" data-a="${act}" data-v="1" aria-label="다음">›</button></div>`;
 const info=i=>`<div><b>${esc(i.name)}</b><small>${i.subject} · ${i.cat}${i.s?` · ${i.s}${i.e?'~'+i.e:''}`:''}</small></div>`;
@@ -120,25 +151,27 @@ const views=[
 ()=>{
   const mon=add(day,-wd(day));
   const list=plan(day).filter(i=>i.days&&(filter==='전체'||i.cat===filter));
-  return head('시간표','내 시간표를 관리해요!','<img src="icon-192.png" alt="">')+chips(['전체','학교','학원','기타'],filter,'filter')
+  return head('시간표','내 시간표를 관리해요!','<img class="hart" src="art0.png" alt="">')+chips(['전체','학교','학원','기타'],filter,'filter')
   +mover(`${nice(mon)} ~ ${nice(add(mon,6))}`,'week')
   +`<div class="row days">${W.map((w,n)=>{const d=add(mon,n);return `<button class="${d===day?'on':''}" data-a="day" data-v="${d}">${w}<br>${date(d).getDate()}</button>`}).join('')}</div>`
   +timeline(list)
-  +`<button class="main fab" data-a="event">+ 일정 추가</button>`;
+  +`<button class="main fab" data-a="event" aria-label="일정 추가">+</button>`;
 },
 ()=>{
   const list=plan(day), n=list.filter(i=>D.done[day+'|'+i.id]).length;
-  return head('당일 계획표','오늘도 열심히 해봐요!','📋')+mover(nice(day),'move')
-  +`<button class="card" data-a="goal"><div>⭐ <b>오늘의 목표</b> ✏️<small>${esc(D.goals[day]||'눌러서 목표를 적어 봐')}</small><progress value="${n}" max="${list.length||1}"></progress></div>${n} / ${list.length}</button>`
-  +(day>today()?empty('미래 일정은 그날이 되면 체크할 수 있어.'):'')
-  +(list.map(i=>`<div class="card"><input type="checkbox" aria-label="${esc(i.name)} 완료" data-a="check" data-v="${i.id}" ${D.done[day+'|'+i.id]?'checked':''} ${day>today()?'disabled':''}>${info(i)}${i.date?`<button data-a="drop" data-v="${i.id}" aria-label="삭제">✕</button>`:''}</div>`).join('')||empty('계획이 비어 있어.'))
-  +`<div class="row"><button class="main" data-a="extra">+ 추가하기</button></div>`;
+  return head('당일 계획표','오늘도 열심히 해봐요!',`<img class="hart plan" src="art1.png" alt=""><label class="pill">${nice(day)} ⌄<input type="date" id="pickday" value="${day}" aria-label="날짜 선택"></label>`)
+  +`<button class="card goal" data-a="goal">⭐ <b>오늘의 목표</b> ✏️<small>${esc(D.goals[day]||'눌러서 목표를 적어 봐')}</small><span><progress value="${n}" max="${list.length||1}"></progress>${n} / ${list.length}</span></button>`
+  +`<div class="sec"><b>오늘의 일정</b><button class="pill" data-a="extra">＋ 추가하기</button></div>`
+  +(list.length?`<div class="list">${list.map(i=>`<div class="li"><input type="checkbox" aria-label="${esc(i.name)} 완료" data-a="check" data-v="${i.id}" ${D.done[day+'|'+i.id]?'checked':''} ${day>today()?'disabled':''}><span class="nm">${esc(i.name)}</span><small>${i.s?i.s+(i.e?' ~ '+i.e:''):''}</small><span class="badge">${i.cat}</span>${i.date?`<button data-a="drop" data-v="${i.id}" aria-label="삭제">✕</button>`:''}</div>`).join('')}</div>`:empty('계획이 비어 있어.'));
 },
 ()=>{
   const all=Object.entries(D.done).filter(([,r])=>r.date===day&&(filter==='전체'||r.cat===filter));
-  return head('한 일','오늘도 수고했어요!','✅')+chips(['전체','학원','자습','기타'],filter,'filter')+mover(nice(day),'move')
-  +(all.map(([k,r])=>{const diff=r.min-r.plan;return `<div class="card"><div><b>${esc(r.name)}</b><small>${r.subject} · ${r.cat}</small><small>실제 ${hm(r.min)} ${diff>0?`🔥 ${hm(diff)} 더 함`:diff<0?`${hm(-diff)} 덜 함`:''}</small></div><button data-a="less" data-v="${k}">−10분</button><button data-a="more" data-v="${k}">+10분</button><button data-a="undo" data-v="${k}" aria-label="기록 취소">✕</button></div>`}).join('')||empty('아직 기록이 없어. 계획표에서 체크하면 여기에 쌓여.'))
-  +(day<=today()?`<div class="row"><button class="main" data-a="extradone">+ 더 한 일 기록</button></div>`:'');
+  const todo=plan(day).filter(i=>!D.done[day+'|'+i.id]&&(filter==='전체'||i.cat===filter));
+  const rows=all.map(([k,r])=>{const diff=r.min-r.plan;return `<div class="li"><input type="checkbox" checked data-a="undo" data-v="${k}" aria-label="${esc(r.name)} 기록 취소"><span class="nm">${esc(r.name)}</span><span class="badge">${r.cat}</span><div class="adj"><small>${hm(r.min)} ${diff>0?`· ${hm(diff)} 더 함`:diff<0?`· ${hm(-diff)} 덜 함`:''}</small><button data-a="less" data-v="${k}">−10분</button><button data-a="more" data-v="${k}">+10분</button></div></div>`}).join('')
+  +todo.map(i=>`<div class="li"><input type="checkbox" data-a="check" data-v="${i.id}" aria-label="${esc(i.name)} 완료" ${day>today()?'disabled':''}><span class="nm">${esc(i.name)}</span><span class="badge">${i.cat}</span></div>`).join('');
+  return head('한 일','오늘도 수고했어요!','<img class="hart" src="art2.png" alt="">')+chips(['전체','학원','자습','기타'],filter,'filter')+mover('📅 '+nice(day),'move')
+  +(rows?`<div class="list">${rows}</div>`:empty('아직 기록이 없어.'))
+  +(day<=today()?`<div class="row"><button class="pill" data-a="extradone">＋ 더 한 일 기록</button></div>`:'');
 },
 ()=>{
   const a=date(anchor);let from,to,label;
@@ -152,8 +185,8 @@ const views=[
   recs.forEach(r=>{by[r.subject]=(by[r.subject]||0)+r.min;week[wd(r.date)]+=r.min;sum+=r.min});
   let p=0;const slices=Object.entries(by).map(([s,m])=>`${SUBS[s]} ${p}% ${p+=m/(sum||1)*100}%`).join();
   const top=Math.max(1,...week);
-  return head('통계','지금까지의 기록을 확인해요!','📊')+chips(['주간','월간','전체'],range,'range')+(range==='전체'?empty(label):mover(label,'period'))
-  +`<div class="row">${[['총 할 일',keys.size+'개'],['완료한 일',recs.length+'개'],['달성률',(keys.size?Math.round(recs.length/keys.size*100):0)+'%']].map(([t,v])=>`<div class="card stat">${t==='달성률'?`<span class="ring" style="background:conic-gradient(#a78bfa ${v},#302d62 0)"></span>`:''}<small>${t}</small><b>${v}</b></div>`).join('')}</div>`
+  return head('통계','지금까지의 기록을 확인해요!','<img class="hart" src="art3.png" alt="">')+chips(['주간','월간','전체'],range,'range')+(range==='전체'?empty(label):mover(label,'period'))
+  +`<div class="row">${[['총 할 일',keys.size+'개'],['완료한 일',recs.length+'개'],['달성률',(keys.size?Math.round(recs.length/keys.size*100):0)+'%']].map(([t,v])=>`<div class="card stat">${t!=='달성률'?'<span class="tick">✓</span>':''}${t==='달성률'?`<span class="ring" style="background:conic-gradient(#a78bfa ${v},#302d62 0)"></span>`:''}<span><small>${t}</small><b>${v}</b></span></div>`).join('')}</div>`
   +`<div class="two"><div class="card"><b>과목별 시간</b><small>총 ${hm(sum)}</small>${sum?`<span class="donut" style="background:conic-gradient(${slices})"></span><div>${Object.entries(by).map(([s,m])=>`<p style="margin:3px 0"><span style="color:${SUBS[s]}">●</span> ${s} ${hm(m)}</p>`).join('')}</div>`:'<small>아직 기록 없음</small>'}</div>`
   +`<div class="card"><b>요일별 활동</b><div class="bars">${week.map((m,n)=>`<div>${m?Math.round(m/6)/10+'h':''}<i style="height:${m/top*100}px"></i>${W[n]}</div>`).join('')}</div></div></div>`;
 }];
@@ -203,6 +236,7 @@ document.addEventListener('click',e=>{
   else if(a==='filter')filter=v;
   else if(a==='range')range=v;
   else if(a==='day')day=v;
+  else if(a==='today')day=today();
   else if(a==='week')day=add(day,v*7);
   else if(a==='move')day=add(day,+v);
   else if(a==='period'){const d=date(anchor);anchor=range==='주간'?add(anchor,v*7):iso(new Date(d.getFullYear(),d.getMonth()+ +v,1))}
@@ -215,6 +249,7 @@ document.addEventListener('click',e=>{
   else if(a==='undo'){delete D.done[v];return save()}
   render();
 });
+document.addEventListener('change',e=>{if(e.target.id==='pickday'&&e.target.value){day=e.target.value;render()}});
 render();
 </script>
 </body>
