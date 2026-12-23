@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시간표</title>
+<style>
+:root{--bg:#eef2f0;--paper:#fff;--ink:#17251f;--line:#d3ddd8;--main:#1f5c46;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#101a16;--paper:#18241f;--ink:#e6efea;--line:#2e3f37;--main:#7cc4a4}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+main{max-width:860px;margin:auto;padding:12px}
+header,.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+h1{font-size:22px;margin:0 auto 0 0;color:var(--main)}
+button,select,input{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+button{cursor:pointer}
+.primary{background:var(--main);color:var(--paper);border-color:var(--main)}
+#grid{display:grid;margin:12px 0;background:var(--paper);border:1px solid var(--line)}
+.day{text-align:center;padding:6px 0;border-left:1px solid var(--line)}
+.col{position:relative;border-left:1px solid var(--line);border-top:1px solid var(--line);background:repeating-linear-gradient(transparent 0 47px,var(--line) 47px 48px)}
+.hours{border-top:1px solid var(--line)}
+.hours div{height:48px;font-size:11px;text-align:right;padding-right:4px}
+.block{position:absolute;left:1px;right:1px;overflow:hidden;padding:2px 4px;border:0;border-radius:4px;color:#17251f;text-align:left;font-size:12px;line-height:1.25}
+dialog{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px;width:min(340px,92vw)}
+dialog label{display:block;margin-bottom:8px}
+dialog label>input,dialog label>select{display:block;width:100%}
+#err{color:#c0392b;margin:0 0 8px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>시간표</h1>
+  <select id="pick" aria-label="시간표 선택"></select>
+  <button id="new">새 시간표</button>
+  <button id="add" class="primary">수업 추가</button>
+</header>
+<div id="grid"></div>
+<div class="row">
+  <button id="rename">이름 바꾸기</button>
+  <button id="remove">시간표 삭제</button>
+  <button id="save">백업 저장</button>
+  <button id="load">백업 불러오기</button>
+  <input id="file" type="file" accept=".json" hidden>
+</div>
+</main>
+<dialog id="dlg">
+<form id="form">
+  <label>수업 이름<input name="title" required maxlength="40"></label>
+  <label>장소<input name="room" maxlength="40"></label>
+  <label>요일<select name="day"></select></label>
+  <label>시작<input name="start" type="time" required></label>
+  <label>끝<input name="end" type="time" required></label>
+  <label>색<input name="color" type="color"></label>
+  <p id="err" role="alert"></p>
+  <div class="row">
+    <button class="primary">저장</button>
+    <button type="button" id="cancel">취소</button>
+    <button type="button" id="del">삭제</button>
+  </div>
+</form>
+</dialog>
+<script>
+const $=id=>document.getElementById(id), DAYS=[...'월화수목금토일'], KEY='timetable-v1';
+const COLORS=['#a8d8c0','#f6d58e','#b9cdf2','#f2b8b5','#d6c2ee','#bfe3ea'];
+const form=$('form'), f=form.elements;
+const valid=d=>d&&Array.isArray(d.tables)&&d.tables.length&&d.tables.every(t=>typeof t.name==='string'&&Array.isArray(t.items)&&t.items.every(i=>typeof i.title==='string'&&DAYS[i.day]&&/^\d\d:\d\d$/.test(i.start)&&/^\d\d:\d\d$/.test(i.end)));
+let data={tables:[{name:'내 시간표',items:[]}],now:0}, editing=null;
+try{const d=JSON.parse(localStorage.getItem(KEY));if(valid(d))data=d}catch{}
+const table=()=>data.tables[data.now]||data.tables[data.now=0];
+const min=t=>+t.slice(0,2)*60+ +t.slice(3);
+function el(tag,cls,text){const e=document.createElement(tag);e.className=cls||'';e.textContent=text||'';return e}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch{alert('저장하지 못했어요. 백업 저장을 눌러 주세요.')}render()}
+function render(){
+  const items=table().items;
+  $('pick').replaceChildren(...data.tables.map((t,i)=>new Option(t.name,i,false,i===data.now)));
+  const days=Math.max(5,...items.map(i=>+i.day+1));
+  const from=Math.min(9,...items.map(i=>Math.floor(min(i.start)/60)));
+  const to=Math.max(18,...items.map(i=>Math.ceil(min(i.end)/60)));
+  const g=$('grid');g.style.gridTemplateColumns=`36px repeat(${days},minmax(0,1fr))`;
+  const hours=el('div','hours');
+  for(let h=from;h<to;h++)hours.append(el('div','',h));
+  g.replaceChildren(el('div'),...DAYS.slice(0,days).map(d=>el('div','day',d)),hours);
+  for(let d=0;d<days;d++){
+    const col=el('div','col');
+    items.filter(i=>+i.day===d).forEach(i=>{
+      const b=el('button','block');
+      b.style.top=(min(i.start)-from*60)*.8+'px';
+      b.style.height=(min(i.end)-min(i.start))*.8+'px';
+      b.style.background=i.color;
+      b.append(el('b','',i.title),el('div','',i.room),el('div','',i.start+'~'+i.end));
+      b.onclick=()=>open(i);
+      col.append(b);
+    });
+    g.append(col);
+  }
+}
+function open(item){
+  editing=item;form.reset();$('err').textContent='';$('del').hidden=!item;
+  const v=item||{title:'',room:'',day:0,start:'09:00',end:'10:00',color:COLORS[table().items.length%COLORS.length]};
+  for(const k of ['title','room','day','start','end','color'])f[k].value=v[k];
+  $('dlg').showModal();
+}
+form.onsubmit=e=>{
+  e.preventDefault();
+  const v=Object.fromEntries(new FormData(form));v.day=+v.day;
+  if(v.end<=v.start)return $('err').textContent='끝 시간을 시작보다 뒤로 해 주세요.';
+  const hit=table().items.find(i=>i!==editing&&+i.day===v.day&&v.start<i.end&&i.start<v.end);
+  if(hit)return $('err').textContent=`'${hit.title}' 수업과 시간이 겹쳐요.`;
+  editing?Object.assign(editing,v):table().items.push(v);
+  $('dlg').close();store();
+};
+DAYS.forEach((d,i)=>f.day.add(new Option(d+'요일',i)));
+$('add').onclick=()=>open(null);
+$('cancel').onclick=()=>$('dlg').close();
+$('del').onclick=()=>{table().items.splice(table().items.indexOf(editing),1);$('dlg').close();store()};
+$('pick').onchange=e=>{data.now=+e.target.value;store()};
+$('new').onclick=()=>{const n=prompt('새 시간표 이름')?.trim();if(n){data.now=data.tables.push({name:n,items:[]})-1;store()}};
+$('rename').onclick=()=>{const n=prompt('새 이름',table().name)?.trim();if(n){table().name=n;store()}};
+$('remove').onclick=()=>{
+  if(!confirm(`'${table().name}' 시간표를 삭제할까요?`))return;
+  data.tables.splice(data.now,1);data.now=0;
+  if(!data.tables.length)data.tables.push({name:'내 시간표',items:[]});
+  store();
+};
+$('save').onclick=()=>{
+  const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  a.download='timetable.json';a.click();URL.revokeObjectURL(a.href);
+};
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  try{
+    const d=JSON.parse(await e.target.files[0].text());
+    if(!valid(d))throw 0;
+    if(confirm('지금 시간표를 백업 내용으로 바꿀까요?')){data=d;store()}
+  }catch{alert('시간표 백업 파일이 아니에요.')}
+  e.target.value='';
+};
+render();
+</script>
+</body>
+</html>
