@@ -106,6 +106,17 @@ header .hart.plan{top:8px;right:-6px;width:170px;z-index:2}
 .pill input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;opacity:0}
 label.pill{position:relative;margin:0;z-index:3}
 .fab{width:54px;height:54px;padding:0;font-size:28px}
+.wk{display:grid;background:#17163a;border:1px solid #302d62;border-radius:16px;padding:6px 4px 10px;margin-bottom:70px;text-align:center;font-size:12px}
+.wk b small{display:block;margin:0 0 6px;font-weight:400}
+.wk .hr span{display:block;height:40px;font-size:10px;color:#a9a3d6}
+.wk .col{position:relative;border-left:1px solid #27254f;background:repeating-linear-gradient(#27254f 0 1px,transparent 1px 40px)}
+.wk .col button{position:absolute;padding:2px;border-radius:7px;font-size:11px;line-height:1.2;overflow:hidden;overflow-wrap:anywhere}
+.pick{display:flex;gap:6px;margin-bottom:10px}
+.pick label{flex:1;margin:0;position:relative}
+.pick input{position:absolute;opacity:0}
+.pick span{display:block;text-align:center;padding:9px 0;border:1px solid #37346b;border-radius:12px}
+.pick input:checked+span{background:#a78bfa;color:#171033;font-weight:700}
+.pick input:focus-visible+span{outline:2px solid #fff}
 </style>
 </head>
 <body>
@@ -126,7 +137,7 @@ const wd=s=>(date(s).getDay()+6)%7;
 const nice=s=>`${date(s).getMonth()+1}월 ${date(s).getDate()}일 (${W[wd(s)]})`;
 const mins=i=>i.s&&i.e?Math.max(0,(+i.e.slice(0,2)*60+ +i.e.slice(3))-(+i.s.slice(0,2)*60+ +i.s.slice(3))):0;
 const hm=m=>(m>=60?Math.floor(m/60)+'시간 ':'')+(m%60||m<60?m%60+'분':'');
-let tab=0, day=iso(new Date()), filter='전체', range='주간', anchor=day;
+let tab=0, day=iso(new Date()), filter='전체', mode='시간표', range='주간', anchor=day;
 const today=()=>iso(new Date());
 
 function plan(d){
@@ -147,14 +158,24 @@ function timeline(list){
   return `<div class="tl">${Array.from({length:to-from+1},(_,h)=>`<div class="h">${String(from+h).padStart(2,'0')}:00</div>`).join('')}${list.map((i,k)=>`<button class="ev" style="top:${(t(i.s)-from)*40+10}px;height:${Math.max(30,(t(i.e)-t(i.s))*40)}px;left:calc(50px + (100% - 50px) * ${lane[k]/n});width:calc((100% - 50px) / ${n} - 3px);background:${SUBS[i.subject]}44;border-color:${SUBS[i.subject]}" data-a="edit" data-v="${i.id}"><b>📖 ${esc(i.name)}</b><small>${i.s} ~ ${i.e}</small></button>`).join('')}</div>`;
 }
 
+function weekTable(mon){
+  const cols=W.map((w,n)=>plan(add(mon,n)).filter(i=>i.days)), all=cols.flat();
+  const days=Math.max(5,...cols.map((c,n)=>c.length?n+1:0));
+  const h=s=>+s.slice(0,2)+ +s.slice(3)/60;
+  const from=Math.min(8,...all.map(i=>Math.floor(h(i.s)))), to=Math.max(18,...all.map(i=>Math.ceil(h(i.e))));
+  const height=(to-from)*40;
+  return `<div class="wk" style="grid-template-columns:24px repeat(${days},minmax(0,1fr))"><div></div>${W.slice(0,days).map((w,n)=>`<b>${w}<small>${date(add(mon,n)).getDate()}</small></b>`).join('')}<div class="hr">${Array.from({length:to-from},(_,n)=>`<span>${from+n}</span>`).join('')}</div>${cols.slice(0,days).map(c=>{
+    const ends=[], lane=c.map(i=>{let n=ends.findIndex(x=>x<=i.s);if(n<0)n=ends.length;ends[n]=i.e;return n}), k=ends.length||1;
+    return `<div class="col" style="height:${height}px">${c.map((i,n)=>`<button style="top:${(h(i.s)-from)*40}px;height:${Math.max(20,(h(i.e)-h(i.s))*40)}px;left:${lane[n]/k*100}%;width:${100/k}%;background:${SUBS[i.subject]}55;border-color:${SUBS[i.subject]}" data-a="edit" data-v="${i.id}">${esc(i.name)}</button>`).join('')}</div>`}).join('')}</div>`;
+}
 const views=[
 ()=>{
   const mon=add(day,-wd(day));
-  const list=plan(day).filter(i=>i.days&&(filter==='전체'||i.cat===filter));
-  return head('시간표','내 시간표를 관리해요!','<img class="hart" src="art0.png" alt="">')+chips(['전체','학교','학원','기타'],filter,'filter')
+  const list=plan(day).filter(i=>i.days);
+  return head('시간표','내 시간표를 관리해요!','<img class="hart" src="art0.png" alt="">')+chips(['시간표','표'],mode,'mode')
   +mover(`${nice(mon)} ~ ${nice(add(mon,6))}`,'week')
-  +`<div class="row days">${W.map((w,n)=>{const d=add(mon,n);return `<button class="${d===day?'on':''}" data-a="day" data-v="${d}">${w}<br>${date(d).getDate()}</button>`}).join('')}</div>`
-  +timeline(list)
+  +(mode==='표'?weekTable(mon):`<div class="row days">${W.map((w,n)=>{const d=add(mon,n);return `<button class="${d===day?'on':''}" data-a="day" data-v="${d}">${w}<br>${date(d).getDate()}</button>`}).join('')}</div>`
+  +timeline(list))
   +`<button class="main fab" data-a="event" aria-label="일정 추가">+</button>`;
 },
 ()=>{
@@ -169,7 +190,7 @@ const views=[
   const todo=plan(day).filter(i=>!D.done[day+'|'+i.id]&&(filter==='전체'||i.cat===filter));
   const rows=all.map(([k,r])=>{const diff=r.min-r.plan;return `<div class="li"><input type="checkbox" checked data-a="undo" data-v="${k}" aria-label="${esc(r.name)} 기록 취소"><span class="nm">${esc(r.name)}</span><span class="badge">${r.cat}</span><div class="adj"><small>${hm(r.min)} ${diff>0?`· ${hm(diff)} 더 함`:diff<0?`· ${hm(-diff)} 덜 함`:''}</small><button data-a="less" data-v="${k}">−10분</button><button data-a="more" data-v="${k}">+10분</button></div></div>`}).join('')
   +todo.map(i=>`<div class="li"><input type="checkbox" data-a="check" data-v="${i.id}" aria-label="${esc(i.name)} 완료" ${day>today()?'disabled':''}><span class="nm">${esc(i.name)}</span><span class="badge">${i.cat}</span></div>`).join('');
-  return head('한 일','오늘도 수고했어요!','<img class="hart" src="art2.png" alt="">')+chips(['전체','학원','자습','기타'],filter,'filter')+mover('📅 '+nice(day),'move')
+  return head('한 일','오늘도 수고했어요!','<img class="hart" src="art2.png" alt="">')+chips(['전체',...CATS],filter,'filter')+mover('📅 '+nice(day),'move')
   +(rows?`<div class="list">${rows}</div>`:empty('아직 기록이 없어.'))
   +(day<=today()?`<div class="row"><button class="pill" data-a="extradone">＋ 더 한 일 기록</button></div>`:'');
 },
@@ -202,7 +223,7 @@ function form(kind,old){
   const opt=(l,c)=>l.map(x=>`<option ${x===c?'selected':''}>${x}</option>`).join('');
   $('dlg').innerHTML=`<form><label>이름 (필수)<input name="name" maxlength="30" required value="${esc(v.name)}" placeholder="예: 수학 학원"></label>
   <label>과목<select name="subject">${opt(Object.keys(SUBS),v.subject)}</select></label>
-  <label>종류<select name="cat">${opt(CATS,v.cat)}</select></label>
+  <div class="pick" role="radiogroup" aria-label="종류">${CATS.map(c=>`<label><input type="radio" name="cat" value="${c}" ${c===v.cat?'checked':''}><span>${c}</span></label>`).join('')}</div>
   <div class="row"><label>시작 시간<input type="time" name="s" value="${v.s}" ${ev?'required':''}></label><label>끝 시간<input type="time" name="e" value="${v.e}" ${ev?'required':''}></label></div>
   ${ev?`<label>시작 날짜<input type="date" name="from" value="${v.from}" required></label><label>끝 날짜<input type="date" name="to" value="${v.to}" required></label>
   <div class="week">${W.map((w,n)=>`<label><input type="checkbox" name="days" value="${n}" ${v.days.includes(n)?'checked':''}>${w}</label>`).join('')}</div>`:''}
@@ -235,6 +256,7 @@ document.addEventListener('click',e=>{
   if(a==='tab'){tab=+v;filter='전체';if(tab===1||tab===2)day=today();if(tab===3)anchor=today()}
   else if(a==='filter')filter=v;
   else if(a==='range')range=v;
+  else if(a==='mode')mode=v;
   else if(a==='day')day=v;
   else if(a==='today')day=today();
   else if(a==='week')day=add(day,v*7);
